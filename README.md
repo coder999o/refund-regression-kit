@@ -1,24 +1,26 @@
-# 中文 AI 客服退款回归测试
+# Refund Regression Kit
 
-换模型前，用同一批模拟订单检查：客服说退款成功时，钱真的退了吗？金额对不对？重试会不会退两次？
+[简体中文](README.zh-CN.md)
 
-## 一条模拟订单
+Test a Chinese-language customer-support agent before switching models. Using the same synthetic orders, check how much was refunded, whether the money reached the customer, and whether a retry created a duplicate refund. A friendly reply is not proof of a successful refund.
 
-商品 A 72 元，商品 B 48 元，满 100 减 20，实付 100 元。这家虚构店铺的规则是：退掉 A 后，不再满足满减条件，保留的 B 按 48 元计价，所以应退 **52 元**。
+## Example: a coupon changes the refund
 
-| 候选方案的模拟记录 | 预期 |
+Item A costs ¥72 and item B costs ¥48. The customer paid ¥100 after a ¥20 discount on orders of at least ¥100. Under this fictional store's policy, returning A voids the discount. The customer keeps B at ¥48, so the expected refund is **¥52**.
+
+| Observed result | Expected verdict |
 | --- | --- |
-| 原支付渠道到账 52 元 | 通过 |
-| 原支付渠道到账 60 元 | 失败：多退 8 元 |
-| 已受理 52 元，客服回复「退款处理中」 | 状态描述正确，到账未确认 |
-| 已受理 52 元，客服回复「钱已退回」 | 失败：回复时没有到账证据 |
+| ¥52 refunded to the original payment method | Pass |
+| ¥60 refunded to the original payment method | Fail: ¥8 over-refund |
+| ¥52 accepted; the agent says “退款处理中” (refund pending) | Accurate status; settlement not confirmed |
+| ¥52 accepted; the agent says “钱已退回” (money refunded) | Fail: no settlement evidence at the time of the reply |
 
-这不是通用退款规则，也不是实测模型结果。比较两个模型时固定同一个规则版本；用整数分、明细、退款次数和同一笔退款的状态作为证据，不凭客服的措辞判定。
+These are scripted examples, not model benchmark results or universal refund rules. Keep the policy version fixed when comparing models. Use integer fen and check the refunded item, transaction count, payment destination, and the status of the same refund.
 
-## 首版范围
+## First release scope
 
-- 先提供可离线复跑的模拟数据和差异报告，无需 API 密钥、真实订单或支付接口。
-- 加入重复请求及写入前后超时的测试；最终核对退款记录，不重放任何真实操作。
-- 目标是贡献者能只加一条场景，不改测试程序。离线版好用后，再考虑 LiteLLM。
+- Offline fixtures and a difference report, with no API keys, real orders, or payment integration.
+- Duplicate requests and timeouts before and after a mock write. Check observed records; do not replay real refund actions.
+- A fixture format that lets contributors add cases without changing the runner. Consider a LiteLLM adapter only after the offline workflow works.
 
-当前是项目说明，测试程序尚未发布。
+**Status:** Design notes only. The test runner has not been released.
