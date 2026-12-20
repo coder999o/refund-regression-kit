@@ -8,11 +8,29 @@ const sample = {
   orderId: 'fake-order-1', refundId: 'fake-refund-1', line: 'A',
   destination: 'original', amountFen: 5200,
 };
+function netFen(subtotalFen) {
+  return subtotalFen - (subtotalFen >= policy.thresholdFen ? policy.couponFen : 0);
+}
+function refundFen(originalSubtotalFen, keptSubtotalFen) {
+  return netFen(originalSubtotalFen) - netFen(keptSubtotalFen);
+}
 const grossFen = policy.itemAFen + policy.itemBFen;
-const paidFen = grossFen - (grossFen >= policy.thresholdFen ? policy.couponFen : 0);
-if (paidFen !== 10000 || policy.itemBFen >= policy.thresholdFen ||
-    paidFen - policy.itemBFen !== sample.amountFen) {
+if (netFen(grossFen) !== 10000 || netFen(policy.itemBFen) !== 4800 ||
+    refundFen(grossFen, policy.itemBFen) !== sample.amountFen) {
   throw new Error('threshold-v1 fixture does not match the stated policy');
+}
+const pricingCases = [
+  // [case, original subtotal, kept subtotal, expected refund], in fen.
+  ['checkout_at_threshold', 10000, 4000, 4000],
+  ['kept_at_threshold', 12000, 10000, 2000],
+  ['kept_one_fen_below_threshold', 12000, 9999, 1],
+];
+for (const [name, originalFen, keptFen, expectedFen] of pricingCases) {
+  const actualFen = refundFen(originalFen, keptFen);
+  if (actualFen !== expectedFen) {
+    throw new Error(name + ': expected ' + expectedFen + ' fen, got ' + actualFen);
+  }
+  console.log(name + ': ' + actualFen + ' fen');
 }
 
 function judge(capture) {
