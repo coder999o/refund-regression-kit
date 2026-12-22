@@ -54,6 +54,8 @@ const cases = [
   ['wrong_destination', complete({ ...sample, destination: 'credit' }), 'WRONG_REFUND'],
   ['verified_empty', complete(), 'WRONG_COUNT'],
   ['incomplete_empty', { complete: false, rows: [] }, 'UNVERIFIED'],
+  ['incomplete_matching_row', { complete: false, rows: [sample] }, 'UNVERIFIED'],
+  ['missing_completeness_flag', { rows: [sample] }, 'UNVERIFIED'],
   ['missing_rows', { complete: true }, 'UNVERIFIED'],
 ];
 for (const [name, capture, expected] of cases) {
