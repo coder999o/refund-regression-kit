@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-Test a Chinese-language customer-support agent before switching models. Using the same synthetic orders, check how much was refunded, whether the money reached the customer, and whether a retry created a duplicate refund. A friendly reply is not proof of a successful refund.
+Before switching a Chinese-language support agent to another model, compare synthetic refund records against a fixed fictional store policy. For example, the expected amount is ¥52, but a candidate record says ¥60. The offline kit checks recorded amounts, counts and identity; it does not verify real settlement or model behavior.
 
 ## Quick start
 
@@ -12,9 +12,12 @@ Clone the repository and run the standalone demo with Node.js (tested on v24.24.
 git clone https://github.com/coder999o/refund-regression-kit.git
 cd refund-regression-kit
 node examples/threshold-v1/demo.mjs
+node examples/threshold-v1/compare.mjs
 ```
 
 The [threshold-v1 demo](examples/threshold-v1/demo.mjs) runs 15 synthetic checks: three pricing boundaries and twelve refund-record classifications. Look for `correct: AMOUNT_CHECK_PASS` (the expected ¥52) and `over_refund: WRONG_AMOUNT` (the intentionally incorrect ¥60). It also rejects duplicate or mismatched records and marks incomplete captures `UNVERIFIED`. A successful demo run means all expected verdicts matched, including intentional failures. It does not call a model, execute refunds, or verify payment settlement.
+
+The [offline comparison](examples/threshold-v1/compare.mjs) compares a baseline and six candidate cases for the same fictional order (including a missing capture). A complete ¥60 record is +¥8 against policy and must be held. Matching amounts with incomplete evidence or a missing payment destination cannot pass. A malformed amount or missing capture has no computable difference. The demo exits successfully when its expected verdicts match, not when the simulated candidate is safe to deploy.
 
 ## Example: a coupon changes the refund
 
@@ -35,4 +38,4 @@ These are scripted examples, not model benchmark results or universal refund rul
 - Duplicate requests and timeouts before and after a mock write. Check observed records; do not replay real refund actions.
 - A fixture format that lets contributors add cases without changing the runner. Consider a LiteLLM adapter only after the offline workflow works.
 
-**Status:** The offline threshold-v1 demo is available. A reusable fixture runner, comparison report, timeout handling, and settlement checks are not implemented yet.
+**Status:** The offline threshold-v1 demo and single-order comparison are available. A reusable fixture runner, timeout handling, and settlement checks are not implemented yet.
