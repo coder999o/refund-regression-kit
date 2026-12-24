@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-换模型前，用同一批模拟订单检查：客服说退款成功时，钱真的退了吗？金额对不对？重试会不会退两次？回复听起来合理，不代表退款成功。
+换模型前，先用同一套虚构店规核对模拟退款记录：应退 52 元，候选记录却是 60 元。本离线工具检查金额、次数及记录是否匹配，不调用模型，也不核验实际到账。
 
 ## 快速开始
 
@@ -12,9 +12,12 @@
 git clone https://github.com/coder999o/refund-regression-kit.git
 cd refund-regression-kit
 node examples/threshold-v1/demo.mjs
+node examples/threshold-v1/compare.mjs
 ```
 
 [threshold-v1 演示](examples/threshold-v1/demo.mjs) 包含 15 项模拟检查：3 项满减计算边界和 12 项退款记录判定。关注 `correct: AMOUNT_CHECK_PASS`（应退 52 元）和 `over_refund: WRONG_AMOUNT`（故意构造的错误金额 60 元）。重复或不匹配的记录也会被拒绝，采集不完整的记录标为 `UNVERIFIED`（未验证）。程序成功运行表示所有预设判定均符合预期，包括故意设置的失败案例；不代表真实退款成功。演示不调用模型、不执行退款，也不验证实际到账。
+
+[离线对比报告](examples/threshold-v1/compare.mjs) 用同一笔虚构订单的基线和六种候选情形做比较（包括未运行、没有记录的情况）。完整的 60 元记录比店规多 8 元，不能通过；金额正确但证据不完整或缺少支付渠道也不能通过。金额格式错误或未运行时不计算差额。程序正常结束表示预期判定全部符合，不代表候选模型可以上线。
 
 ## 一条模拟订单：满减影响退款
 
@@ -35,4 +38,4 @@ node examples/threshold-v1/demo.mjs
 - 覆盖重复请求、模拟写入前后的超时；检查实际观察到的退款记录，不重放真实退款操作。
 - 让贡献者只添加用例，不必改测试程序。离线版好用后，再考虑 LiteLLM。
 
-**当前状态：** 已提供 threshold-v1 离线演示。通用用例运行器、对比报告、超时处理和到账核验尚未实现。
+**当前状态：** 已提供 threshold-v1 离线演示和单笔订单对比报告。通用用例运行器、超时处理和到账核验尚未实现。
