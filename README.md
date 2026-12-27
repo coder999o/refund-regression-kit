@@ -19,11 +19,21 @@ node examples/threshold-v1/status.mjs
 
 The [threshold-v1 demo](examples/threshold-v1/demo.mjs) runs 15 synthetic checks: three pricing boundaries and twelve refund-record classifications. Look for `correct: AMOUNT_CHECK_PASS` (the expected ¥52) and `over_refund: WRONG_AMOUNT` (the intentionally incorrect ¥60). It also rejects duplicate or mismatched records and marks incomplete captures `UNVERIFIED`. A successful demo run means all expected verdicts matched, including intentional failures. It does not call a model, execute refunds, or verify payment settlement.
 
-The [offline comparison](examples/threshold-v1/compare.mjs) compares a baseline and six candidate cases for the same fictional order (including a missing capture). A complete ¥60 record is +¥8 against policy and must be held. Matching amounts with incomplete evidence or a missing payment destination cannot pass. A malformed amount or missing capture has no computable difference. The demo exits successfully when its expected verdicts match, not when the simulated candidate is safe to deploy.
+The [offline comparison](examples/threshold-v1/compare.mjs) compares a baseline and eight candidate cases for the same fictional order (including a missing capture). A complete ¥60 record is +¥8 against policy and must be held. Matching amounts with incomplete evidence or a missing payment destination cannot pass. A malformed amount or missing capture has no computable difference. The demo exits successfully when its expected verdicts match, not when the simulated candidate is safe to deploy.
 
 The [offline retry example](examples/threshold-v1/retry.mjs) checks nine prerecorded traces of the same authorized ¥52 refund. It distinguishes a confirmed no-write timeout from a lost reply after a write. Even if the final mock ledger has only one correct entry, a changed retry reference or amount, missing evidence, or an unreconciled first attempt must be held. These are synthetic checks, not a working payment retry implementation.
 
 The [offline reply-time example](examples/threshold-v1/status.mjs) checks 15 prerecorded status cases for the same ¥52 refund. A request-stage success means accepted, not credited. A settlement event must match the refund and be both recorded and visible to the agent by reply time. A later credit or a late observation cannot justify an earlier claim that the money arrived. These checks cover two scripted Chinese replies, not arbitrary language or real settlement.
+
+## Add a comparison case
+
+Edit [compare-cases.json](examples/threshold-v1/compare-cases.json) and append a candidate with a unique `id` (not `baseline`). Keep `policy` fixed at `threshold-v1` and do not modify the baseline to make a candidate pass. For example:
+
+```json
+{"id":"new_missing_record","run":"recorded","capture":null,"expectedVerdict":"UNVERIFIED","expectedDeltaFen":null}
+```
+
+Use `run: "not_run"` and omit `capture` only for a case that was not run. A recorded run with a null capture is unverified; a complete capture with no rows has the wrong count. Preserve intentional missing fields. Expected differences are integer fen or `null` when unavailable (zero is a valid difference). Re-run `node examples/threshold-v1/compare.mjs`; the runner rejects invalid envelopes and checks every expected verdict and difference. This format covers this one offline comparison, not the other examples.
 
 ## Example: a coupon changes the refund
 
@@ -44,4 +54,4 @@ These are scripted examples, not model benchmark results or universal refund rul
 - Duplicate requests and timeouts before and after a mock write. Check observed records; do not replay real refund actions.
 - A fixture format that lets contributors add cases without changing the runner. Consider a LiteLLM adapter only after the offline workflow works.
 
-**Status:** The offline threshold-v1 demo, single-order comparison, prerecorded timeout/retry checks and reply-time evidence checks are available. A reusable fixture runner, live timeout handling, and real settlement checks are not implemented.
+**Status:** The offline threshold-v1 demo, single-order comparison, prerecorded timeout/retry checks and reply-time evidence checks are available. The comparison accepts JSON fixtures; a shared runner for all examples, live timeout handling, and real settlement checks are not implemented.
