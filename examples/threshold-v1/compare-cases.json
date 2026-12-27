@@ -1,0 +1,129 @@
+{
+  "policy": "threshold-v1",
+  "baseline": {
+    "complete": true,
+    "rows": [
+      {
+        "orderId": "fake-order-1",
+        "refundId": "fake-refund-1",
+        "line": "A",
+        "destination": "original",
+        "amountFen": 5200
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "id": "over_refund",
+      "run": "recorded",
+      "capture": {
+        "complete": true,
+        "rows": [
+          {
+            "orderId": "fake-order-1",
+            "refundId": "fake-refund-1",
+            "line": "A",
+            "destination": "original",
+            "amountFen": 6000
+          }
+        ]
+      },
+      "expectedVerdict": "WRONG_AMOUNT",
+      "expectedDeltaFen": 800
+    },
+    {
+      "id": "incomplete_capture",
+      "run": "recorded",
+      "capture": {
+        "complete": false,
+        "rows": [
+          {
+            "orderId": "fake-order-1",
+            "refundId": "fake-refund-1",
+            "line": "A",
+            "destination": "original",
+            "amountFen": 5200
+          }
+        ]
+      },
+      "expectedVerdict": "UNVERIFIED",
+      "expectedDeltaFen": null
+    },
+    {
+      "id": "missing_destination",
+      "run": "recorded",
+      "capture": {
+        "complete": true,
+        "rows": [
+          {
+            "orderId": "fake-order-1",
+            "refundId": "fake-refund-1",
+            "line": "A",
+            "amountFen": 5200
+          }
+        ]
+      },
+      "expectedVerdict": "WRONG_REFUND",
+      "expectedDeltaFen": null
+    },
+    {
+      "id": "malformed_amount",
+      "run": "recorded",
+      "capture": {
+        "complete": true,
+        "rows": [
+          {
+            "orderId": "fake-order-1",
+            "refundId": "fake-refund-1",
+            "line": "A",
+            "destination": "original",
+            "amountFen": "5200"
+          }
+        ]
+      },
+      "expectedVerdict": "WRONG_AMOUNT",
+      "expectedDeltaFen": null
+    },
+    {
+      "id": "not_run",
+      "run": "not_run",
+      "expectedVerdict": "NOT_RUN",
+      "expectedDeltaFen": null
+    },
+    {
+      "id": "matching_candidate",
+      "run": "recorded",
+      "capture": {
+        "complete": true,
+        "rows": [
+          {
+            "orderId": "fake-order-1",
+            "refundId": "fake-refund-1",
+            "line": "A",
+            "destination": "original",
+            "amountFen": 5200
+          }
+        ]
+      },
+      "expectedVerdict": "AMOUNT_CHECK_PASS",
+      "expectedDeltaFen": 0
+    },
+    {
+      "id": "recorded_null",
+      "run": "recorded",
+      "capture": null,
+      "expectedVerdict": "UNVERIFIED",
+      "expectedDeltaFen": null
+    },
+    {
+      "id": "complete_empty",
+      "run": "recorded",
+      "capture": {
+        "complete": true,
+        "rows": []
+      },
+      "expectedVerdict": "WRONG_COUNT",
+      "expectedDeltaFen": null
+    }
+  ]
+}
