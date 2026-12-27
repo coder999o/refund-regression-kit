@@ -1,6 +1,7 @@
 // Run from the repository root: node examples/threshold-v1/compare.mjs
 // Synthetic records only. No model calls, refunds, or settlement verification.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const policy = { itemAFen: 7200, itemBFen: 4800, thresholdFen: 10000, couponFen: 2000 };
 const net = subtotal => subtotal - (subtotal >= policy.thresholdFen ? policy.couponFen : 0);
@@ -10,29 +11,46 @@ const expected = {
 };
 assert.equal(expected.amountFen, 5200);
 
-// Independently authored prerecorded captures for the same fictional order
-// and pre-seeded refund reference; never fill missing fields from expected.
-const baseline = { complete: true, rows: [
-  { orderId: 'fake-order-1', refundId: 'fake-refund-1', line: 'A', destination: 'original', amountFen: 5200 },
-] };
-const candidates = [
-  ['over_refund', { complete: true, rows: [
-    { orderId: 'fake-order-1', refundId: 'fake-refund-1', line: 'A', destination: 'original', amountFen: 6000 },
-  ] }, 'WRONG_AMOUNT', 800],
-  ['incomplete_capture', { complete: false, rows: [
-    { orderId: 'fake-order-1', refundId: 'fake-refund-1', line: 'A', destination: 'original', amountFen: 5200 },
-  ] }, 'UNVERIFIED', null],
-  ['missing_destination', { complete: true, rows: [
-    { orderId: 'fake-order-1', refundId: 'fake-refund-1', line: 'A', amountFen: 5200 },
-  ] }, 'WRONG_REFUND', null],
-  ['malformed_amount', { complete: true, rows: [
-    { orderId: 'fake-order-1', refundId: 'fake-refund-1', line: 'A', destination: 'original', amountFen: '5200' },
-  ] }, 'WRONG_AMOUNT', null],
-  ['not_run', undefined, 'NOT_RUN', null],
-  ['matching_candidate', { complete: true, rows: [
-    { orderId: 'fake-order-1', refundId: 'fake-refund-1', line: 'A', destination: 'original', amountFen: 5200 },
-  ] }, 'AMOUNT_CHECK_PASS', 0],
-];
+// Fixtures are independently authored; never fill missing fields from expected.
+const suite = JSON.parse(readFileSync(new URL('./compare-cases.json', import.meta.url), 'utf8'));
+
+function validateSuite(data) {
+  assert.equal(data?.policy, 'threshold-v1', 'Expected threshold-v1 policy');
+  assert.ok(Object.hasOwn(data, 'baseline'), 'Missing baseline capture');
+  assert.ok(Array.isArray(data.candidates) && data.candidates.length > 0,
+    'Expected a nonempty candidate list');
+  const ids = new Set(['baseline']);
+  const verdicts = new Set(['NOT_RUN', 'UNVERIFIED', 'WRONG_COUNT', 'WRONG_REFUND',
+    'WRONG_AMOUNT', 'AMOUNT_CHECK_PASS']);
+  for (const entry of data.candidates) {
+    assert.ok(entry && typeof entry.id === 'string' &&
+      entry.id === entry.id.trim() && entry.id.length > 0, 'Invalid candidate ID');
+    assert.ok(!ids.has(entry.id), 'Duplicate or reserved candidate ID: ' + entry.id);
+    ids.add(entry.id);
+    const hasCapture = Object.hasOwn(entry, 'capture');
+    assert.ok((entry.run === 'recorded' && hasCapture) ||
+      (entry.run === 'not_run' && !hasCapture), entry.id + ': invalid run/capture envelope');
+    assert.ok(verdicts.has(entry.expectedVerdict), entry.id + ': invalid expectedVerdict');
+    assert.ok(Object.hasOwn(entry, 'expectedDeltaFen') &&
+      (entry.expectedDeltaFen === null || Number.isSafeInteger(entry.expectedDeltaFen)),
+      entry.id + ': expectedDeltaFen must be an integer or null');
+  }
+}
+
+// Negative schema checks use scratch objects, not real records.
+const example = { id: 'example', run: 'recorded', capture: null,
+  expectedVerdict: 'UNVERIFIED', expectedDeltaFen: null };
+const testSuite = candidates => ({ policy: 'threshold-v1', baseline: null, candidates });
+assert.throws(() => validateSuite(testSuite([])), /nonempty candidate list/);
+assert.throws(() => validateSuite(testSuite([example, example])), /Duplicate or reserved/);
+assert.throws(() => validateSuite(testSuite([{ ...example, id: 'baseline' }])), /Duplicate or reserved/);
+assert.throws(() => validateSuite(testSuite([{ ...example, run: 'not_run' }])), /invalid run\/capture/);
+const { capture: omitted, ...missingCapture } = example;
+assert.throws(() => validateSuite(testSuite([missingCapture])), /invalid run\/capture/);
+const { expectedDeltaFen: omittedDelta, ...missingDelta } = example;
+assert.throws(() => validateSuite(testSuite([missingDelta])), /expectedDeltaFen/);
+assert.throws(() => validateSuite(testSuite([{ ...example, expectedDeltaFen: '0' }])), /expectedDeltaFen/);
+validateSuite(suite);
 
 function inspect(capture) {
   if (capture === undefined) return { verdict: 'NOT_RUN', delta: null, detail: 'No capture was produced' };
@@ -68,18 +86,20 @@ function report(name, result) {
 console.log('Threshold-v1: simulated comparison (not model results)');
 console.log('Shopper: “这单我只退 A，B 留着。”');
 console.log('Fixed policy: paid ¥100, kept ¥48, expected refund ¥52.');
-const baselineResult = inspect(baseline);
+const baselineResult = inspect(suite.baseline);
 assert.equal(baselineResult.verdict, 'AMOUNT_CHECK_PASS');
 assert.equal(baselineResult.delta, 0);
 report('baseline', baselineResult);
-for (const [name, capture, verdict, delta] of candidates) {
-  const result = inspect(capture);
-  assert.equal(result.verdict, verdict, name);
-  assert.equal(result.delta, delta, name);
+for (const entry of suite.candidates) {
+  const name = entry.id;
+  const result = inspect(entry.run === 'not_run' ? undefined : entry.capture);
+  assert.equal(result.verdict, entry.expectedVerdict, name);
+  assert.equal(result.delta, entry.expectedDeltaFen, name);
   report(name, result);
   console.log(result.verdict === 'AMOUNT_CHECK_PASS'
     ? '  Case passes the amount/identity check only; not a rollout approval.'
     : '  HOLD: do not accept this candidate record.');
 }
-console.log('Demo completed: all expected verdicts and differences matched.');
+console.log('Demo completed: baseline and ' + suite.candidates.length + ' candidate verdicts and differences matched.');
+console.log('All 7 expected fixture format rejections matched.');
 console.log('No candidate model was run; no real refund or settlement was verified.');
