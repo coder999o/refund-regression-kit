@@ -6,16 +6,15 @@ Before switching a Chinese-language support agent to another model, compare synt
 
 ## Quick start
 
-Clone the repository and run the standalone demo with Node.js (tested on v24.24.0). No packages or API keys are required.
+Clone the repository and run all four offline self-check suites with Node.js (tested on v24.24.0). No packages or API keys are required.
 
 ```sh
 git clone https://github.com/coder999o/refund-regression-kit.git
 cd refund-regression-kit
-node examples/threshold-v1/demo.mjs
-node examples/threshold-v1/compare.mjs
-node examples/threshold-v1/retry.mjs
-node examples/threshold-v1/status.mjs
+node examples/threshold-v1/run-all.mjs
 ```
+
+The [one-command runner](examples/threshold-v1/run-all.mjs) preserves each suite’s output, prints the number of suites whose expectations matched, and exits nonzero if any suite fails to run or match its expectations. It continues with the remaining suites after a failure. A simulated business rejection (such as a ¥60 refund when ¥52 is due) is intentionally expected and is not a self-check failure. You can also run any individual script below.
 
 The [threshold-v1 demo](examples/threshold-v1/demo.mjs) runs 15 synthetic checks: three pricing boundaries and twelve refund-record classifications. Look for `correct: AMOUNT_CHECK_PASS` (the expected ¥52) and `over_refund: WRONG_AMOUNT` (the intentionally incorrect ¥60). It also rejects duplicate or mismatched records and marks incomplete captures `UNVERIFIED`. A successful demo run means all expected verdicts matched, including intentional failures. It does not call a model, execute refunds, or verify payment settlement.
 
@@ -54,4 +53,4 @@ These are scripted examples, not model benchmark results or universal refund rul
 - Duplicate requests and timeouts before and after a mock write. Check observed records; do not replay real refund actions.
 - A fixture format that lets contributors add cases without changing the runner. Consider a LiteLLM adapter only after the offline workflow works.
 
-**Status:** The offline threshold-v1 demo, single-order comparison, prerecorded timeout/retry checks and reply-time evidence checks are available. The comparison accepts JSON fixtures; a shared runner for all examples, live timeout handling, and real settlement checks are not implemented.
+**Status:** The offline threshold-v1 demo, single-order comparison, prerecorded timeout/retry checks and reply-time evidence checks are available. The comparison accepts JSON fixtures and one command runs all four suites. A shared fixture format across all examples, live timeout handling, and real settlement checks are not implemented.
