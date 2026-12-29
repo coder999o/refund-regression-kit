@@ -24,6 +24,18 @@ node examples/threshold-v1/run-all.mjs
 
 [离线回复时状态演示](examples/threshold-v1/status.mjs) 核对同一笔 52 元退款的 15 条预设状态情形。请求阶段成功只代表已受理，不代表到账。到账证据须与同一笔退款匹配，且在客服回复前已发生并被客服获取。之后到账或延迟获取的记录，都不能证明先前声称到账的回复正确。这里只检查两种预设中文回复，不解析任意自然语言，也不核验实际到账。
 
+## 导出 JSON 对比报告
+
+如需让其他工具读取模拟对比结果，可以执行：
+
+```sh
+node examples/threshold-v1/compare.mjs --json > comparison-report.json
+```
+
+成功时标准输出仅包含一个完整 JSON 文档（格式版本 1），标明固定店规、应退金额（整数分）、基线及各候选的实际/预期判定和差额（整数分或无法计算时为 `null`）。`selfCheck: "MATCHED"` 表示模拟记录的判定和差额符合预期，并不意味着退款成功。例如，`over_refund` 的 `actualVerdict: "WRONG_AMOUNT"`、`actualDeltaFen: 800`、`decision: "HOLD"` 表示多退 8 元，不能通过；`not_run` 为 `NOT_RUN` / `HOLD`，差额为 null。匹配的候选也仅为 `AMOUNT_IDENTITY_CHECK_ONLY`（金额及记录匹配检查通过）。这些结果不代表真实到账或可上线。
+
+任一断言或用例格式验证失败时，程序返回非零退出码，在标准错误输出诊断信息，不会在标准输出生成 JSON。读取重定向的文件前先检查退出码。省略 `--json` 即保留原有可读文本输出。
+
 ## 添加对比用例
 
 编辑 [compare-cases.json](examples/threshold-v1/compare-cases.json)，添加一个带唯一 `id`（不能为 `baseline`）的候选用例。固定 `policy` 为 `threshold-v1`，不要修改基线来让候选通过。例如：
@@ -53,4 +65,4 @@ node examples/threshold-v1/run-all.mjs
 - 覆盖重复请求、模拟写入前后的超时；检查实际观察到的退款记录，不重放真实退款操作。
 - 让贡献者只添加用例，不必改测试程序。离线版好用后，再考虑 LiteLLM。
 
-**当前状态：** 已提供 threshold-v1 离线演示、单笔订单对比报告、预设超时重试和回复时证据检查。离线对比已支持 JSON 用例；四套测试可一键运行。各示例统一的用例格式、真实超时处理和实际到账核验尚未实现。
+**当前状态：** 已提供 threshold-v1 离线演示、单笔订单对比报告、预设超时重试和回复时证据检查。离线对比已支持 JSON 用例及 JSON 报告；四套测试可一键运行。各示例统一的用例格式、真实超时处理和实际到账核验尚未实现。
