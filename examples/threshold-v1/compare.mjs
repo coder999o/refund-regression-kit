@@ -3,6 +3,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+const args = process.argv.slice(2);
+assert.ok(args.length === 0 || (args.length === 1 && args[0] === '--json'),
+  'Usage: node examples/threshold-v1/compare.mjs [--json]');
+const jsonMode = args[0] === '--json';
+const print = (...values) => { if (!jsonMode) console.log(...values); };
+
 const policy = { itemAFen: 7200, itemBFen: 4800, thresholdFen: 10000, couponFen: 2000 };
 const net = subtotal => subtotal - (subtotal >= policy.thresholdFen ? policy.couponFen : 0);
 const expected = {
@@ -80,26 +86,56 @@ function inspect(capture) {
 function report(name, result) {
   const difference = result.delta === null ? 'n/a' :
     (result.delta > 0 ? '+' : result.delta < 0 ? '-' : '') + '¥' + (Math.abs(result.delta) / 100).toFixed(2);
-  console.log(name + ': ' + result.verdict + ' | ' + result.detail + ' | difference vs. policy: ' + difference);
+  print(name + ': ' + result.verdict + ' | ' + result.detail + ' | difference vs. policy: ' + difference);
 }
 
-console.log('Threshold-v1: simulated comparison (not model results)');
-console.log('Shopper: “这单我只退 A，B 留着。”');
-console.log('Fixed policy: paid ¥100, kept ¥48, expected refund ¥52.');
+function resultRow(id, run, result, expectedVerdict, expectedDeltaFen) {
+  // Called only after the corresponding assertions; amount/identity is not settlement.
+  return {
+    id, run, actualVerdict: result.verdict, expectedVerdict,
+    actualDeltaFen: result.delta, expectedDeltaFen,
+    decision: result.verdict === 'AMOUNT_CHECK_PASS' ? 'AMOUNT_IDENTITY_CHECK_ONLY' : 'HOLD',
+    selfCheck: 'MATCHED',
+  };
+}
+
+print('Threshold-v1: simulated comparison (not model results)');
+print('Shopper: “这单我只退 A，B 留着。”');
+print('Fixed policy: paid ¥100, kept ¥48, expected refund ¥52.');
 const baselineResult = inspect(suite.baseline);
 assert.equal(baselineResult.verdict, 'AMOUNT_CHECK_PASS');
 assert.equal(baselineResult.delta, 0);
 report('baseline', baselineResult);
+const baseline = resultRow('baseline', 'recorded', baselineResult, 'AMOUNT_CHECK_PASS', 0);
+const candidates = [];
 for (const entry of suite.candidates) {
   const name = entry.id;
   const result = inspect(entry.run === 'not_run' ? undefined : entry.capture);
   assert.equal(result.verdict, entry.expectedVerdict, name);
   assert.equal(result.delta, entry.expectedDeltaFen, name);
+  candidates.push(resultRow(name, entry.run, result, entry.expectedVerdict, entry.expectedDeltaFen));
   report(name, result);
-  console.log(result.verdict === 'AMOUNT_CHECK_PASS'
+  print(result.verdict === 'AMOUNT_CHECK_PASS'
     ? '  Case passes the amount/identity check only; not a rollout approval.'
     : '  HOLD: do not accept this candidate record.');
 }
-console.log('Demo completed: baseline and ' + suite.candidates.length + ' candidate verdicts and differences matched.');
-console.log('All 7 expected fixture format rejections matched.');
-console.log('No candidate model was run; no real refund or settlement was verified.');
+print('Demo completed: baseline and ' + suite.candidates.length + ' candidate verdicts and differences matched.');
+print('All 7 expected fixture format rejections matched.');
+print('No candidate model was run; no real refund or settlement was verified.');
+
+// JSON mode emits exactly one complete report only after every assertion succeeds.
+if (jsonMode) {
+  console.log(JSON.stringify({
+    schemaVersion: 1,
+    mode: 'synthetic_offline_comparison',
+    policy: suite.policy,
+    expectedRefundFen: expected.amountFen,
+    modelExecuted: false,
+    settlementVerified: false,
+    selfCheck: 'MATCHED',
+    fixtureFormatChecksMatched: 7,
+    candidateCount: candidates.length,
+    baseline,
+    candidates,
+  }, null, 2));
+}
