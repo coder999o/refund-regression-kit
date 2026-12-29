@@ -24,6 +24,18 @@ The [offline retry example](examples/threshold-v1/retry.mjs) checks nine prereco
 
 The [offline reply-time example](examples/threshold-v1/status.mjs) checks 15 prerecorded status cases for the same ¥52 refund. A request-stage success means accepted, not credited. A settlement event must match the refund and be both recorded and visible to the agent by reply time. A later credit or a late observation cannot justify an earlier claim that the money arrived. These checks cover two scripted Chinese replies, not arbitrary language or real settlement.
 
+## Export the comparison as JSON
+
+To consume the synthetic comparison in another tool, run:
+
+```sh
+node examples/threshold-v1/compare.mjs --json > comparison-report.json
+```
+
+On success, stdout contains exactly one JSON document (schema version 1). It identifies the fixed policy and expected refund in integer fen, with the baseline and each candidate's actual/expected verdict and delta in fen (or `null` when unavailable). Each `selfCheck: "MATCHED"` means the synthetic record matched its expected verdict and delta, not a successful refund. For example, `over_refund` has `actualVerdict: "WRONG_AMOUNT"`, `actualDeltaFen: 800`, and `decision: "HOLD"`; `not_run` is `NOT_RUN` / `HOLD` with a null delta. The matching candidate has `decision: "AMOUNT_IDENTITY_CHECK_ONLY"`. No result authorizes rollout or establishes real settlement.
+
+If any assertion or fixture validation fails, the command exits nonzero, writes a diagnostic to stderr, and produces no JSON on stdout. Check the exit code before consuming the redirected file. Omit `--json` for the original human-readable output.
+
 ## Add a comparison case
 
 Edit [compare-cases.json](examples/threshold-v1/compare-cases.json) and append a candidate with a unique `id` (not `baseline`). Keep `policy` fixed at `threshold-v1` and do not modify the baseline to make a candidate pass. For example:
@@ -53,4 +65,4 @@ These are scripted examples, not model benchmark results or universal refund rul
 - Duplicate requests and timeouts before and after a mock write. Check observed records; do not replay real refund actions.
 - A fixture format that lets contributors add cases without changing the runner. Consider a LiteLLM adapter only after the offline workflow works.
 
-**Status:** The offline threshold-v1 demo, single-order comparison, prerecorded timeout/retry checks and reply-time evidence checks are available. The comparison accepts JSON fixtures and one command runs all four suites. A shared fixture format across all examples, live timeout handling, and real settlement checks are not implemented.
+**Status:** The offline threshold-v1 demo, single-order comparison, prerecorded timeout/retry checks and reply-time evidence checks are available. The comparison accepts JSON fixtures and can emit a JSON report; one command runs all four suites. A shared fixture format across all examples, live timeout handling, and real settlement checks are not implemented.
