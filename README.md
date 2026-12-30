@@ -6,7 +6,7 @@ Before switching a Chinese-language support agent to another model, compare synt
 
 ## Quick start
 
-Clone the repository and run all four offline self-check suites with Node.js (tested on v24.24.0). No packages or API keys are required.
+Clone the repository and run all five offline self-check suites with Node.js (tested on v24.24.0). No packages or API keys are required.
 
 ```sh
 git clone https://github.com/coder999o/refund-regression-kit.git
@@ -33,6 +33,8 @@ node examples/threshold-v1/compare.mjs --json > comparison-report.json
 ```
 
 On success, stdout contains exactly one JSON document (schema version 1). It identifies the fixed policy and expected refund in integer fen, with the baseline and each candidate's actual/expected verdict and delta in fen (or `null` when unavailable). Each `selfCheck: "MATCHED"` means the synthetic record matched its expected verdict and delta, not a successful refund. For example, `over_refund` has `actualVerdict: "WRONG_AMOUNT"`, `actualDeltaFen: 800`, and `decision: "HOLD"`; `not_run` is `NOT_RUN` / `HOLD` with a null delta. The matching candidate has `decision: "AMOUNT_IDENTITY_CHECK_ONLY"`. No result authorizes rollout or establishes real settlement.
+
+The [JSON report contract check](examples/threshold-v1/report-check.mjs) verifies the actual CLI output, including the row decisions, null deltas, location-independent fixture loading, and failure without partial stdout. It runs automatically in the one-command runner.
 
 If any assertion or fixture validation fails, the command exits nonzero, writes a diagnostic to stderr, and produces no JSON on stdout. Check the exit code before consuming the redirected file. Omit `--json` for the original human-readable output.
 
@@ -65,4 +67,4 @@ These are scripted examples, not model benchmark results or universal refund rul
 - Duplicate requests and timeouts before and after a mock write. Check observed records; do not replay real refund actions.
 - A fixture format that lets contributors add cases without changing the runner. Consider a LiteLLM adapter only after the offline workflow works.
 
-**Status:** The offline threshold-v1 demo, single-order comparison, prerecorded timeout/retry checks and reply-time evidence checks are available. The comparison accepts JSON fixtures and can emit a JSON report; one command runs all four suites. A shared fixture format across all examples, live timeout handling, and real settlement checks are not implemented.
+**Status:** The offline threshold-v1 demo, single-order comparison, prerecorded timeout/retry checks and reply-time evidence checks are available. The comparison accepts JSON fixtures and can emit a JSON report; one command runs all five suites. A shared fixture format across all examples, live timeout handling, and real settlement checks are not implemented.

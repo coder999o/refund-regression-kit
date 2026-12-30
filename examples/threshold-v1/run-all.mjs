@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const suites = ['demo.mjs', 'compare.mjs', 'retry.mjs', 'status.mjs'];
+const suites = ['demo.mjs', 'compare.mjs', 'retry.mjs', 'status.mjs', 'report-check.mjs'];
 const failed = [];
 
 for (const suite of suites) {
