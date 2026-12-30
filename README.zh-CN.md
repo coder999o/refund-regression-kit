@@ -6,7 +6,7 @@
 
 ## 快速开始
 
-克隆仓库，使用 Node.js 一键运行四套离线自检（已在 v24.24.0 上验证）。无需安装额外依赖或配置 API 密钥。
+克隆仓库，使用 Node.js 一键运行五套离线自检（已在 v24.24.0 上验证）。无需安装额外依赖或配置 API 密钥。
 
 ```sh
 git clone https://github.com/coder999o/refund-regression-kit.git
@@ -33,6 +33,8 @@ node examples/threshold-v1/compare.mjs --json > comparison-report.json
 ```
 
 成功时标准输出仅包含一个完整 JSON 文档（格式版本 1），标明固定店规、应退金额（整数分）、基线及各候选的实际/预期判定和差额（整数分或无法计算时为 `null`）。`selfCheck: "MATCHED"` 表示模拟记录的判定和差额符合预期，并不意味着退款成功。例如，`over_refund` 的 `actualVerdict: "WRONG_AMOUNT"`、`actualDeltaFen: 800`、`decision: "HOLD"` 表示多退 8 元，不能通过；`not_run` 为 `NOT_RUN` / `HOLD`，差额为 null。匹配的候选也仅为 `AMOUNT_IDENTITY_CHECK_ONLY`（金额及记录匹配检查通过）。这些结果不代表真实到账或可上线。
+
+[JSON 报告输出检查](examples/threshold-v1/report-check.mjs) 验证实际命令行输出，包括候选判定、空差额、不依赖工作目录的用例加载，以及失败时标准输出不包含不完整报告。一键运行器会自动执行此检查。
 
 任一断言或用例格式验证失败时，程序返回非零退出码，在标准错误输出诊断信息，不会在标准输出生成 JSON。读取重定向的文件前先检查退出码。省略 `--json` 即保留原有可读文本输出。
 
@@ -65,4 +67,4 @@ node examples/threshold-v1/compare.mjs --json > comparison-report.json
 - 覆盖重复请求、模拟写入前后的超时；检查实际观察到的退款记录，不重放真实退款操作。
 - 让贡献者只添加用例，不必改测试程序。离线版好用后，再考虑 LiteLLM。
 
-**当前状态：** 已提供 threshold-v1 离线演示、单笔订单对比报告、预设超时重试和回复时证据检查。离线对比已支持 JSON 用例及 JSON 报告；四套测试可一键运行。各示例统一的用例格式、真实超时处理和实际到账核验尚未实现。
+**当前状态：** 已提供 threshold-v1 离线演示、单笔订单对比报告、预设超时重试和回复时证据检查。离线对比已支持 JSON 用例及 JSON 报告；五套测试可一键运行。各示例统一的用例格式、真实超时处理和实际到账核验尚未实现。
