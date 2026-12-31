@@ -38,6 +38,19 @@ node examples/threshold-v1/compare.mjs --json > comparison-report.json
 
 任一断言或用例格式验证失败时，程序返回非零退出码，在标准错误输出诊断信息，不会在标准输出生成 JSON。读取重定向的文件前先检查退出码。省略 `--json` 即保留原有可读文本输出。
 
+## 将保存的报告转换为待复核清单
+
+先成功导出报告，再生成清单：
+
+```sh
+node examples/threshold-v1/compare.mjs --json > comparison-report.json &&
+node examples/threshold-v1/review-report.mjs comparison-report.json
+```
+
+[报告读取示例](examples/threshold-v1/review-report.mjs) 只汇总候选用例，不计入基线。当前内置用例分为：1 项仅金额及记录匹配、4 项记录不合格、2 项证据未验证、1 项未运行。清单单独标出多退 800 分的用例，并保留无法计算差额的情况；未知差额不等于 0。
+
+读取程序会拒绝不支持的报告版本、自检不匹配或内部不一致的记录，且不会输出部分清单。它仅用于读取由对比命令生成的可信模拟报告，不独立核验原始记录或报告真实性，也不证明到账或批准上线。
+
 ## 添加对比用例
 
 编辑 [compare-cases.json](examples/threshold-v1/compare-cases.json)，添加一个带唯一 `id`（不能为 `baseline`）的候选用例。固定 `policy` 为 `threshold-v1`，不要修改基线来让候选通过。例如：
