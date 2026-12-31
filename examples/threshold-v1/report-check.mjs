@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('./compare.mjs', import.meta.url));
+const reviewer = fileURLToPath(new URL('./review-report.mjs', import.meta.url));
 const fixture = fileURLToPath(new URL('./compare-cases.json', import.meta.url));
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const cases = JSON.parse(readFileSync(fixture, 'utf8'));
@@ -78,6 +79,59 @@ try {
   const elsewhere = readReport(run(script, scratch), 'unrelated cwd');
   assert.deepEqual(elsewhere, report, 'Report depends on cwd');
 
+  // Consume the actual exported report, independently of its generator.
+  const reportFile = join(scratch, 'comparison-report.json');
+  const runReview = data => {
+    writeFileSync(reportFile, typeof data === 'string' ? data : JSON.stringify(data));
+    return spawnSync(process.execPath, [reviewer, reportFile], {
+      cwd: scratch, encoding: 'utf8',
+    });
+  };
+  const review = runReview(report);
+  assert.ifError(review.error);
+  assert.equal(review.status, 0, review.stderr);
+  assert.equal(review.stderr, '');
+  const lines = review.stdout.split('\n');
+  const groups = {
+    'Amount/identity check only': ['AMOUNT_CHECK_PASS'],
+    'Recorded rejection': ['WRONG_COUNT', 'WRONG_REFUND', 'WRONG_AMOUNT'],
+    'Unverified evidence': ['UNVERIFIED'],
+    'Not run': ['NOT_RUN'],
+  };
+  for (const [label, types] of Object.entries(groups)) {
+    const count = report.candidates.filter(row => types.includes(row.actualVerdict)).length;
+    assert.ok(lines.includes(label + ': ' + count), label);
+  }
+  assert.ok(lines.includes('  over_refund: WRONG_AMOUNT (difference: +800 fen)'));
+  assert.ok(lines.includes('  malformed_amount: WRONG_AMOUNT (difference: unavailable)'));
+  assert.ok(lines.includes('  not_run: NOT_RUN (difference: unavailable)'));
+  assert.ok(!lines.some(line => line.startsWith('  baseline:')));
+  assert.ok(review.stdout.includes('no candidate is approved for rollout'));
+
+  for (const [label, change] of [
+    ['unknown schema', data => { data.schemaVersion = 2; }],
+    ['unmatched self-check', data => { data.selfCheck = 'FAILED'; }],
+    ['wrong count', data => { data.candidateCount++; }],
+    ['late row decision', data => { data.candidates.at(-1).decision = 'ROLLOUT'; }],
+    ['duplicate case', data => { data.candidates.at(-1).id = data.candidates[0].id; }],
+    ['invented delta', data => {
+      const row = data.candidates.find(row => row.id === 'recorded_null');
+      row.actualDeltaFen = row.expectedDeltaFen = 0;
+    }],
+  ]) {
+    const invalid = structuredClone(report);
+    change(invalid);
+    const result = runReview(invalid);
+    assert.ifError(result.error);
+    assert.equal(result.signal, null, label);
+    assert.equal(result.status, 1, label);
+    assert.equal(result.stdout, '', label + ': no partial summary');
+    assert.ok(result.stderr.startsWith('Cannot review report:'), label);
+  }
+  const malformedReport = runReview('{');
+  assert.equal(malformedReport.status, 1);
+  assert.equal(malformedReport.stdout, '');
+
   // Copy the CLI and mutate only its isolated fixtures, never the checkout.
   const scratchScript = join(scratch, 'compare.mjs');
   copyFileSync(script, scratchScript);
@@ -98,3 +152,4 @@ try {
 
 console.log('JSON report contract matched: metadata, rows, cwd independence and both failure cases.');
 console.log('Synthetic report checks only; no model or real refund was verified.');
+console.log('Review queue contract matched: counts, known differences, and seven rejected invalid reports.');
