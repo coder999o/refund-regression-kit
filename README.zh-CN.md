@@ -26,24 +26,29 @@ node examples/threshold-v1/run-all.mjs
 
 ## 导出 JSON 对比报告
 
-如需让其他工具读取模拟对比结果，可以执行：
+在仓库根目录使用 POSIX shell（例如 Bash），将经过检查的模拟报告保存为当前目录下的普通文件：
 
 ```sh
-node examples/threshold-v1/compare.mjs --json > comparison-report.json
+(
+  tmp=$(mktemp ./.comparison-report.XXXXXX) || exit 1
+  trap 'rm -f "$tmp"' 0
+  node examples/threshold-v1/compare.mjs --json > "$tmp" &&
+  node examples/threshold-v1/review-report.mjs "$tmp" > /dev/null &&
+  mv -f "$tmp" comparison-report.json
+)
 ```
 
-成功时标准输出仅包含一个完整 JSON 文档（格式版本 1），标明固定店规、应退金额（整数分）、基线及各候选的实际/预期判定和差额（整数分或无法计算时为 `null`）。`selfCheck: "MATCHED"` 表示模拟记录的判定和差额符合预期，并不意味着退款成功。例如，`over_refund` 的 `actualVerdict: "WRONG_AMOUNT"`、`actualDeltaFen: 800`、`decision: "HOLD"` 表示多退 8 元，不能通过；`not_run` 为 `NOT_RUN` / `HOLD`，差额为 null。匹配的候选也仅为 `AMOUNT_IDENTITY_CHECK_ONLY`（金额及记录匹配检查通过）。这些结果不代表真实到账或可上线。
+成功时保存的文件仅包含一个完整 JSON 文档（格式版本 1），标明固定店规、应退金额（整数分）、基线及各候选的实际/预期判定和差额（整数分或无法计算时为 `null`）。`selfCheck: "MATCHED"` 表示模拟记录的判定和差额符合预期，并不意味着退款成功。例如，`over_refund` 的 `actualVerdict: "WRONG_AMOUNT"`、`actualDeltaFen: 800`、`decision: "HOLD"` 表示多退 8 元，不能通过；`not_run` 为 `NOT_RUN` / `HOLD`，差额为 null。匹配的候选也仅为 `AMOUNT_IDENTITY_CHECK_ONLY`（金额及记录匹配检查通过）。这些结果不代表真实到账或可上线。
 
 [JSON 报告输出检查](examples/threshold-v1/report-check.mjs) 验证实际命令行输出，包括候选判定、空差额、不依赖工作目录的用例加载，以及失败时标准输出不包含不完整报告。一键运行器会自动执行此检查。
 
-任一断言或用例格式验证失败时，程序返回非零退出码，在标准错误输出诊断信息，不会在标准输出生成 JSON。读取重定向的文件前先检查退出码。省略 `--json` 即保留原有可读文本输出。
+任一断言或用例格式验证失败时，对比命令返回非零退出码，在标准错误输出诊断信息，不会在标准输出生成 JSON。该示例先写入同目录下唯一的临时文件，再用清单读取程序检查；两条命令都成功后才替换保存的报告。失败时返回非零退出码，原有普通报告文件保持不变；如果原本没有报告，则不发布报告。若旧报告仍存在，它是上一次成功导出的结果，而不是本次失败的结果。读取前先检查退出码。省略 `--json` 即保留原有可读文本输出。
 
 ## 将保存的报告转换为待复核清单
 
-先成功导出报告，再生成清单：
+上述导出成功后，再读取保存的报告生成清单：
 
 ```sh
-node examples/threshold-v1/compare.mjs --json > comparison-report.json &&
 node examples/threshold-v1/review-report.mjs comparison-report.json
 ```
 
