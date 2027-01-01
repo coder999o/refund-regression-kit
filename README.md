@@ -26,24 +26,29 @@ The [offline reply-time example](examples/threshold-v1/status.mjs) checks 15 pre
 
 ## Export the comparison as JSON
 
-To consume the synthetic comparison in another tool, run:
+From the repository root in a POSIX shell (for example, Bash), save a validated synthetic report to a regular file in the current directory:
 
 ```sh
-node examples/threshold-v1/compare.mjs --json > comparison-report.json
+(
+  tmp=$(mktemp ./.comparison-report.XXXXXX) || exit 1
+  trap 'rm -f "$tmp"' 0
+  node examples/threshold-v1/compare.mjs --json > "$tmp" &&
+  node examples/threshold-v1/review-report.mjs "$tmp" > /dev/null &&
+  mv -f "$tmp" comparison-report.json
+)
 ```
 
-On success, stdout contains exactly one JSON document (schema version 1). It identifies the fixed policy and expected refund in integer fen, with the baseline and each candidate's actual/expected verdict and delta in fen (or `null` when unavailable). Each `selfCheck: "MATCHED"` means the synthetic record matched its expected verdict and delta, not a successful refund. For example, `over_refund` has `actualVerdict: "WRONG_AMOUNT"`, `actualDeltaFen: 800`, and `decision: "HOLD"`; `not_run` is `NOT_RUN` / `HOLD` with a null delta. The matching candidate has `decision: "AMOUNT_IDENTITY_CHECK_ONLY"`. No result authorizes rollout or establishes real settlement.
+On success, the saved file contains exactly one JSON document (schema version 1). It identifies the fixed policy and expected refund in integer fen, with the baseline and each candidate's actual/expected verdict and delta in fen (or `null` when unavailable). Each `selfCheck: "MATCHED"` means the synthetic record matched its expected verdict and delta, not a successful refund. For example, `over_refund` has `actualVerdict: "WRONG_AMOUNT"`, `actualDeltaFen: 800`, and `decision: "HOLD"`; `not_run` is `NOT_RUN` / `HOLD` with a null delta. The matching candidate has `decision: "AMOUNT_IDENTITY_CHECK_ONLY"`. No result authorizes rollout or establishes real settlement.
 
 The [JSON report contract check](examples/threshold-v1/report-check.mjs) verifies the actual CLI output, including the row decisions, null deltas, location-independent fixture loading, and failure without partial stdout. It runs automatically in the one-command runner.
 
-If any assertion or fixture validation fails, the command exits nonzero, writes a diagnostic to stderr, and produces no JSON on stdout. Check the exit code before consuming the redirected file. Omit `--json` for the original human-readable output.
+If any assertion or fixture validation fails, the comparison CLI exits nonzero, writes a diagnostic to stderr, and emits no JSON. The example writes to a unique temporary file in the same directory, checks it with the review consumer, and replaces the saved report only when both commands succeed. On failure it exits nonzero and leaves any previous regular report intact; if there was none, it does not publish a report. The remaining report, if any, is the last successful export, not the failed attempt. Check the exit code before consuming it. Omit `--json` for the original human-readable output.
 
 ## Turn a saved report into a review queue
 
-Generate the report successfully before summarizing it:
+After the export above succeeds, summarize the saved report:
 
 ```sh
-node examples/threshold-v1/compare.mjs --json > comparison-report.json &&
 node examples/threshold-v1/review-report.mjs comparison-report.json
 ```
 
