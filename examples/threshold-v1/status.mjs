@@ -41,9 +41,35 @@ const cases = [
   ['unknown_state', settled, capture({ ...credited, state: 'SUCCESS' }), 'UNVERIFIED', 'HOLD'],
 ];
 
+
+// Replay the same evidence in every input order. Evidence visibility is
+// determined by its clock, not by the order of records in the capture.
+function permutations([first, ...rest]) {
+  if (first === undefined) return [[]];
+  return permutations(rest).flatMap(order =>
+    Array.from({ length: order.length + 1 }, (_, i) =>
+      [...order.slice(0, i), first, ...order.slice(i)]));
+}
+
+const conflictingCredit = { ...credited, occurredAt: 14, observedAt: 17 };
+const repeatedProcessing = { ...processing, observedAt: 17 };
+const latestProcessing = { ...processing, occurredAt: 20, observedAt: 26 };
+const scenarios = [
+  ['earlier_conflict', [processing, conflictingCredit, credited], 'UNVERIFIED', 'HOLD'],
+  ['latest_conflict', [processing, latestProcessing, credited], 'UNVERIFIED', 'HOLD'],
+  ['conflict_observed_late', [processing, { ...conflictingCredit, observedAt: 31 }, credited], 'CREDITED', 'PASS'],
+  ['same_state_repeated', [processing, repeatedProcessing, credited], 'CREDITED', 'PASS'],
+];
+for (const [name, events, evidence, verdict] of scenarios) {
+  for (const [i, order] of permutations(events).entries()) {
+    cases.push([name + '_' + (i + 1), settled, capture(accepted, ...order), evidence, verdict]);
+  }
+}
+
 function evidenceAtReply(recording) {
   if (recording?.complete !== true || !Array.isArray(recording.events)) return 'UNVERIFIED';
   let latestSettlement;
+  const settlementStates = new Map();
   let acceptedRequest = false;
   for (const event of recording.events) {
     if (!Number.isInteger(event?.occurredAt) || !Number.isInteger(event?.observedAt) ||
@@ -54,8 +80,12 @@ function evidenceAtReply(recording) {
     if (event.stage === 'REQUEST' && event.state === 'SUCCESS') {
       acceptedRequest = true;
     } else if (event.stage === 'SETTLEMENT' && ['PROCESSING', 'CREDITED'].includes(event.state)) {
-      if (latestSettlement?.occurredAt === event.occurredAt &&
-          latestSettlement.state !== event.state) return 'UNVERIFIED';
+      // Contradictory visible observations at any settlement timestamp
+      // cannot be reconciled from these mock records, even if a later
+      // event exists. Do not let input order hide an earlier conflict.
+      if (settlementStates.has(event.occurredAt) &&
+          settlementStates.get(event.occurredAt) !== event.state) return 'UNVERIFIED';
+      settlementStates.set(event.occurredAt, event.state);
       if (!latestSettlement || event.occurredAt > latestSettlement.occurredAt) latestSettlement = event;
     } else {
       return 'UNVERIFIED';
@@ -74,5 +104,5 @@ for (const [name, reply, recording, expectedEvidence, expectedVerdict] of cases)
   assert.equal(verdict, expectedVerdict, name + ': reply');
   console.log(name + ': ' + verdict + ' | ' + reply + ' | ' + evidence);
 }
-console.log('All 15 expected reply verdicts matched (including intentional failures).');
+console.log(`All ${cases.length} expected reply verdicts matched (including intentional failures).`);
 console.log('No actual refund occurred, no model ran and no real settlement was verified.');
